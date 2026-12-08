@@ -1,5 +1,5 @@
 # course materials (not ours to redistribute)
-*.pdf
+/*.pdf
 
 # COMSOL lock / recovery files
 *.mph.lock

@@ -35,7 +35,6 @@ def marker_kw(shape, ms=3.2):
 
 
 def save(fig, path_no_ext):
-    for ext in ("png", "pdf"):
-        fig.savefig(f"{path_no_ext}.{ext}")
+    fig.savefig(f"{path_no_ext}.png")
     plt.close(fig)
     print("saved", path_no_ext)

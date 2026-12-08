@@ -182,3 +182,69 @@ log_ticks(ax.xaxis)
 log_ticks(ax.yaxis)
 legend_above(ax, done, line=False)
 save(fig, out("threshold_vs_activating_function"))
+
+# point_source_validation
+SIGMA, R_DOMAIN = 0.2, 25.0
+ramp = ["#86b6ef", "#3987e5", "#1c5cab", "#0d366b"]
+fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(WIDTH_SINGLE, 82 * MM), sharex=True,
+                               gridspec_kw=dict(height_ratios=[1.6, 1], hspace=0.12))
+for dist, c in zip([0.05, 0.1, 0.2, 0.5], ramp):
+    x, V = load("point_source", dist)
+    order = np.argsort(x)
+    x, V = x[order], V[order]
+    r_m = np.hypot(x, dist) * 1e-3
+    V_analytic = 1e-3 / (4 * np.pi * SIGMA) * (1 / r_m - 1 / (R_DOMAIN * 1e-3))
+    xf = np.linspace(-3, 3, 600)
+    rf = np.hypot(xf, dist) * 1e-3
+    ax1.plot(xf, 1e-3 / (4 * np.pi * SIGMA) * (1 / rf - 1 / (R_DOMAIN * 1e-3)), color=c, lw=0.8)
+    ax1.plot(x, V, "o", color=c, ms=2.2, mew=0, label=f"{dist * 1e3:g} µm")
+    ax2.plot(x, 100 * (V - V_analytic) / V_analytic, "o-", color=c, ms=2, lw=0.6, mew=0)
+ax1.set(yscale="log", ylabel=r"$V_{\mathrm{e}}$ (V mA$^{-1}$)", xlim=(-3, 3))
+log_ticks(ax1.yaxis)
+ax1.legend(title="d", loc="upper right", handletextpad=0.2, title_fontsize=6.5)
+ax1.text(0.02, 0.96, "dots: COMSOL\nlines: analytical solution", transform=ax1.transAxes, va="top",
+         fontsize=6, color=INK2)
+ax2.axhline(0, color=INK2, lw=0.5)
+ax2.set(xlabel="Position along axon (mm)", ylabel="Error (%)", ylim=(-2, 2), yticks=[-2, -1, 0, 1, 2])
+save(fig, out("point_source_validation"))
+
+# flowchart
+from matplotlib.patches import FancyBboxPatch
+steps = [
+    ("Axon\ncoordinates", "MRG, 10 µm fiber\n221 compartments\nd = 50–500 µm"),
+    ("COMSOL\npotential\ncalculations", "$V_e$ at each point\n$I_0$ = 1 mA, σ = 0.2 S/m\n4 electrodes and\na point source"),
+    ("Data-format and\ncoordinate\nchecks", "221 rows of x, y, z, V\ncoordinates match\nunits in mm"),
+    ("NEURON\nstimulation", "$e_x = I(t) \cdot V_e$\n0.1 ms cathodic pulse"),
+    ("Threshold\nsearch", "binary search\n1% tolerance\nAP at last node"),
+    ("Geometry and\ndistance\ncomparisons", "threshold, charge\nactivating function"),
+]
+fig, ax = plt.subplots(figsize=(WIDTH_DOUBLE, 52 * MM))
+ax.set(xlim=(-0.6, 100.9), ylim=(0, 46))
+ax.axis("off")
+w, gap, y0 = 14.6, 2.48, 17
+centers = []
+for i, (title, body) in enumerate(steps):
+    x = 0.3 + i * (w + gap)
+    centers.append(x + w / 2)
+    ax.add_patch(FancyBboxPatch((x, y0), w, 27, boxstyle="round,pad=0.25,rounding_size=1.2",
+                                fc="white", ec=INK, lw=0.7))
+    ax.text(x + w / 2, y0 + 25.3, title, ha="center", va="top", fontsize=6.3, fontweight="bold", color=INK,
+            linespacing=1.15)
+    ax.text(x + w / 2, y0 + 14.8, body, ha="center", va="top", fontsize=5.7, color=INK2, linespacing=1.4)
+    if i < len(steps) - 1:
+        ax.annotate("", (x + w + gap - 0.35, y0 + 13.5), (x + w + 0.35, y0 + 13.5),
+                    arrowprops=dict(arrowstyle="-|>", color=INK, lw=0.7, mutation_scale=7, shrinkA=0, shrinkB=0))
+
+cx0, cx1 = centers[1] - 4, centers[4] + 4
+ax.add_patch(FancyBboxPatch((cx0, 1.2), cx1 - cx0, 9.6, boxstyle="round,pad=0.25,rounding_size=1.2",
+                            fc="#f4f3ef", ec=INK2, lw=0.7, ls="--"))
+ax.text((cx0 + cx1) / 2, 9.4, "Point-source check: COMSOL vs analytical solution", ha="center", va="top",
+        fontsize=6.3, fontweight="bold", color=INK)
+ax.text((cx0 + cx1) / 2, 5.6, r"$V_e = I/(4\pi\sigma) \cdot (1/r - 1/R)$" + "     $V_e$ within 1%, threshold within 0.6%",
+        ha="center", va="top", fontsize=5.8, color=INK2)
+for xc, label in [(centers[1], "point-source $V_e$"), (centers[4], "threshold")]:
+    ax.annotate("", (xc, 11.4), (xc, y0 - 0.6), arrowprops=dict(arrowstyle="-|>", color=INK2, lw=0.6, ls="--",
+                                                                mutation_scale=6, shrinkA=0, shrinkB=0))
+    ax.text(xc + 0.8, (11.4 + y0 - 0.6) / 2, label, ha="left", va="center", fontsize=5.6, color=INK2,
+            style="italic")
+save(fig, out("flowchart"))
