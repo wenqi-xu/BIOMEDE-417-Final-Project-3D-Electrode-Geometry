@@ -12,7 +12,31 @@ COMSOL settings
 
 Same for every geometry. Length unit in mm (the coordinate files are in mm). Applied current 1 mA. Tissue conductivity 0.2 S/m, R_domain at least 25 mm. Exposed area 0.01 mm^2. The electrode axis is the z-axis, the point of the electrode closest to the axon is at the origin, and the rest of the electrode goes down into -z.
 
-The axon runs along x from -11.5 to 11.5 mm, at y = 0 and z = distance, with the middle node right above the electrode.
+Distance sweeps
+
+The axon always runs along x from -11.5 to 11.5 mm, with the middle node at x = 0. No need to solve again between distances, just export with a different coordinate file.
+
+| Sweep | Axon position (mm) | Coordinate file in neuron/coords | Export name in comsol_exports |
+|---|---|---|---|
+| Above the electrode | y = 0, z = 0.05, 0.1, 0.2, 0.5 | axon_xyz_d{distance}mm.txt | {shape}_d{distance}mm.txt |
+| Beside the electrode | y = 0.1, 0.2, 0.5, z = -0.025 | axon_xyz_side_d{distance}mm.txt | {shape}_side_d{distance}mm.txt |
+
+The side sweep checks whether the cylinder and cone have higher thresholds because of their shape, or only because the axon is above the tip while the rest of the electrode is further down. The distance is measured from the electrode axis, and z = -0.025 mm is the middle of the cylinder and cone. y = 0.05 is not used because the axon would be right under the disc and ring.
+
+Status: the sweep above the electrode is done for all shapes. The side sweep still needs the COMSOL exports (4 shapes x 3 distances).
+
+Results so far
+
+Threshold current in uA, 0.1 ms cathodic pulse, axon above the electrode:
+
+| Distance (mm) | Disc | Ring | Cylinder | Cone | Point source |
+|---|---|---|---|---|---|
+| 0.05 | 4.5 | 4.9 | 5.0 | 6.5 | 3.3 |
+| 0.1 | 7.7 | 8.0 | 8.8 | 10.2 | 6.9 |
+| 0.2 | 15.4 | 15.4 | 17.0 | 18.6 | 14.9 |
+| 0.5 | 45.6 | 45.6 | 48.4 | 50.6 | 45.3 |
+
+The disc has the lowest threshold of the four electrodes. The shape matters most up close: the cone needs 43% more current than the disc at 0.05 mm, but 11% more at 0.5 mm. The threshold search stops at 1%, so differences smaller than that do not mean anything.
 
 Setup
 

@@ -48,13 +48,18 @@ def skip(fname, why):
     print(f"  SKIPPED {os.path.basename(fname)}: {why}")
 
 
-def load_comsol(fname, dist):
+def coord_file(shape, dist):
+    side = "side_" if shape.endswith("_side") else ""
+    return f"coords/axon_xyz_{side}d{dist:g}mm.txt"
+
+
+def load_comsol(fname, coords):
     d = np.loadtxt([ln.replace(",", " ") for ln in open(fname) if not ln.startswith("%")])
     if d.shape != (n_sec, 4):
         return skip(fname, f"expected {n_sec} rows x 4 columns, got {d.shape}")
     xyz, V = d[:, :3], d[:, 3]
-    if not np.allclose(xyz, np.loadtxt(f"{HERE}/coords/axon_xyz_d{dist:g}mm.txt"), atol=1e-4):
-        return skip(fname, f"coordinates do not match coords/axon_xyz_d{dist:g}mm.txt "
+    if not np.allclose(xyz, np.loadtxt(f"{HERE}/{coords}"), atol=1e-4):
+        return skip(fname, f"coordinates do not match {coords} "
                            "(wrong coordinate file, unit m vs mm, or row order changed?)")
     if np.isnan(V).any():
         return skip(fname, "NaN in V -> some points are outside the COMSOL domain (R_domain too small?)")
@@ -95,17 +100,17 @@ rows = []
 for f in files:
     shape, dist = re.match(r"(.+)_d([\d.]+)mm\.txt$", os.path.basename(f)).groups()
     dist = float(dist)
-    Ve = load_comsol(f, dist)
+    Ve = load_comsol(f, coord_file(shape, dist))
     if Ve is None:
         continue
     h.Vext.from_python(Ve)
-    if shape.startswith("point"):
+    if shape == "point_source":
         analytic = 1e-3 / (4 * np.pi * SIGMA) * (1 / (dist * 1e-3) - 1 / (R_DOMAIN * 1e-3)) * 1e3
         print(f"  [check] {shape} d={dist} mm: Ve above electrode COMSOL {Ve[n_nodes // 2]:.1f} mV,"
               f" analytic {analytic:.1f} mV")
     Ith = threshold() * 1e3
     rows.append((shape, dist, Ith, Ith * PW))
-    print(f"{shape:12s} d = {dist:5.2f} mm   threshold = {Ith:8.1f} uA   charge = {Ith * PW:7.2f} nC")
+    print(f"{shape:14s} d = {dist:5.2f} mm   threshold = {Ith:8.1f} uA   charge = {Ith * PW:7.2f} nC")
 
 out_csv = os.path.join(RESULTS_DIR, "thresholds.csv")
 with open(out_csv, "w") as fh:

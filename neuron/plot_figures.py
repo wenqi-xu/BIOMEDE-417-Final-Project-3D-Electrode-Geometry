@@ -50,8 +50,10 @@ x_all = np.loadtxt(os.path.join(HERE, "coords", f"axon_xyz_d{D:g}mm.txt"))[:, 0]
 SPACING = x_all[MID + 1] - x_all[MID]
 data = {s: load(s, D) for s in STYLE}
 shapes = [s for s in STYLE if data[s] is not None]
-rows = [(r["shape"], float(r["distance_mm"]), float(r["threshold_uA"]))
-        for r in csv.DictReader(open(os.path.join(RESULTS_DIR, "thresholds.csv")))]
+all_rows = [(r["shape"], float(r["distance_mm"]), float(r["threshold_uA"]))
+            for r in csv.DictReader(open(os.path.join(RESULTS_DIR, "thresholds.csv")))]
+rows = [r for r in all_rows if not r[0].endswith("_side")]
+side_rows = [(r[0].removesuffix("_side"), r[1], r[2]) for r in all_rows if r[0].endswith("_side")]
 out = lambda name: os.path.join(RESULTS_DIR, name)
 
 # axon_model
@@ -145,19 +147,26 @@ ax.set(xlim=(-3.6, 3.6), yticks=[-5, 0, 5, 10, 15], xlabel="Position along axon 
 legend_above(ax, shapes)
 save(fig, out("activating_function"))
 
-# threshold_vs_distance
-fig, ax = plt.subplots(figsize=(WIDTH_SINGLE, 62 * MM))
-done = [s for s in STYLE if any(r[0] == s for r in rows)]
-for s in done:
-    d_, I_ = zip(*sorted((r[1] * 1e3, r[2]) for r in rows if r[0] == s))
-    ax.plot(d_, I_, ls=STYLE[s]["ls"], zorder=1 if s == "point_source" else 2, **marker_kw(s))
-dists = sorted({r[1] * 1e3 for r in rows})
-ax.set(xscale="log", yscale="log", xlabel="Electrode–axon distance (µm)", ylabel="Threshold current (µA)")
-ax.set_xticks(dists, [f"{v:g}" for v in dists])
-ax.xaxis.set_minor_formatter(plt.NullFormatter())
-log_ticks(ax.yaxis)
-legend_above(ax, done)
-save(fig, out("threshold_vs_distance"))
+# threshold_vs_distance (axon above the electrode) and threshold_vs_side_distance (axon beside it)
+def threshold_figure(rows, xlabel, name):
+    fig, ax = plt.subplots(figsize=(WIDTH_SINGLE, 62 * MM))
+    done = [s for s in STYLE if any(r[0] == s for r in rows)]
+    for s in done:
+        d_, I_ = zip(*sorted((r[1] * 1e3, r[2]) for r in rows if r[0] == s))
+        ax.plot(d_, I_, ls=STYLE[s]["ls"], zorder=1 if s == "point_source" else 2, **marker_kw(s))
+    dists = sorted({r[1] * 1e3 for r in rows})
+    ax.set(xscale="log", yscale="log", xlabel=xlabel, ylabel="Threshold current (µA)")
+    ax.set_xticks(dists, [f"{v:g}" for v in dists])
+    ax.xaxis.set_minor_formatter(plt.NullFormatter())
+    log_ticks(ax.yaxis)
+    legend_above(ax, done)
+    save(fig, out(name))
+    return done
+
+
+done = threshold_figure(rows, "Electrode–axon distance (µm)", "threshold_vs_distance")
+if side_rows:
+    threshold_figure(side_rows, "Lateral distance from electrode axis (µm)", "threshold_vs_side_distance")
 
 # threshold_vs_activating_function
 pts = []
